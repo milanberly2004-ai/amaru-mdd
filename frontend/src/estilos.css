@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/source-sans-3';
+
+@theme {
+  --color-crema: #fbf6ec;
+  --color-arena: #e9dcc3;
+  --color-terracota: #a3441f;
+  --color-terracota-osc: #85351a;
+  --color-selva: #23452f;
+  --color-dorado: #c99a3b;
+  --color-tinta: #2e211a;
+  --color-tinta-2: #5f4d41;
+  --color-error: #9c1c1c;
+  --font-serif: 'Fraunces Variable', Georgia, serif;
+  --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
+  --breakpoint-xs: 26rem;
+}
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-crema font-sans text-[1.0625rem] leading-relaxed text-tinta; }
+  h1, h2, h3 { @apply font-serif font-medium leading-tight; text-wrap: balance; }
+  h1 { @apply text-3xl lg:text-4xl; }
+  h2 { @apply text-2xl lg:text-3xl; }
+  h3 { @apply text-xl; }
+  button, [role='button'], summary, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-dorado); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-tinta); }
+  dialog { margin: auto; color: inherit; }
+  dialog::backdrop { background: rgb(46 33 26 / 0.55); }
+  th { text-align: left; font-weight: 600; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

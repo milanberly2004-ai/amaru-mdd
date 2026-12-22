@@ -1,0 +1,97 @@
+# Entorno de desarrollo y demostración: docker compose up
+# Funciona sin .env; los valores por defecto son solo para desarrollo.
+name: amaru-mdd
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: AMARU_DB
+      POSTGRES_USER: amaru
+      POSTGRES_PASSWORD: ${DB_CLAVE:-solo-desarrollo-DB_CLAVE}
+    volumes:
+      - datos:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/2-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "amaru", "-d", "AMARU_DB"]
+      interval: 3s
+      retries: 40
+
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    environment:
+      AMARU_ENTORNO: ${AMARU_ENTORNO:-desarrollo}
+      URL_FRONTEND: ${URL_FRONTEND:-http://localhost:8080}
+      DB_HOST: postgres
+      DB_PUERTO: 5432
+      DB_USUARIO: amaru
+      DB_CLAVE: ${DB_CLAVE:-solo-desarrollo-DB_CLAVE}
+      DB_NOMBRE: AMARU_DB
+      JWT_SECRETO: ${JWT_SECRETO:-solo-desarrollo-JWT_SECRETO}
+      COOKIE_SEGURA: ${COOKIE_SEGURA:-}
+      PASARELA_MODO: ${PASARELA_MODO:-mock}
+      PASARELA_URL: ${PASARELA_URL:-http://mock-pasarela:4001}
+      PASARELA_SECRETO: ${PASARELA_SECRETO:-solo-desarrollo-PASARELA_SECRETO}
+      LOGISTICA_MODO: ${LOGISTICA_MODO:-mock}
+      LOGISTICA_URL: ${LOGISTICA_URL:-http://mock-logistica:4002}
+      LOGISTICA_SECRETO: ${LOGISTICA_SECRETO:-solo-desarrollo-LOGISTICA_SECRETO}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PUERTO: ${SMTP_PUERTO:-1025}
+      SMTP_USUARIO: ${SMTP_USUARIO:-}
+      SMTP_CLAVE: ${SMTP_CLAVE:-}
+    volumes: ["archivos:/datos"]
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/v1/salud"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # Pruebas unitarias y de integración: docker compose run --rm pruebas
+  pruebas:
+    profiles: ["pruebas"]
+    build: { context: ., dockerfile: backend/Dockerfile, target: pruebas }
+    environment:
+      DB_HOST: postgres
+      DB_CLAVE: ${DB_CLAVE:-solo-desarrollo-DB_CLAVE}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      backend: { condition: service_healthy }
+
+  mock-pasarela:
+    image: node:22-alpine
+    command: ["node", "/app/server.js"]
+    init: true
+    environment:
+      URL_PUBLICA: http://localhost:4001
+      URL_CALLBACK: http://backend:3000/api/v1/pagos/callback
+      PASARELA_SECRETO: ${PASARELA_SECRETO:-solo-desarrollo-PASARELA_SECRETO}
+    volumes: ["./docker/mock-pasarela:/app:ro"]
+    ports: ["127.0.0.1:4001:4001"]
+
+  mock-logistica:
+    image: node:22-alpine
+    command: ["node", "/app/server.js"]
+    init: true
+    environment:
+      ESCENARIO: ${LOGISTICA_ESCENARIO:-exito}
+      URL_CALLBACK: http://backend:3000/api/v1/envios/callback
+      LOGISTICA_SECRETO: ${LOGISTICA_SECRETO:-solo-desarrollo-LOGISTICA_SECRETO}
+    volumes: ["./docker/mock-logistica:/app:ro"]
+    ports: ["127.0.0.1:4002:4002"]
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ["127.0.0.1:8025:8025"]
+
+volumes:
+  datos:
+  archivos:
